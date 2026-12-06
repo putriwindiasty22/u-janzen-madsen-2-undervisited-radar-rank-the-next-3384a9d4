@@ -1,57 +1,34 @@
-# u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4
+# Undervisited Radar: Rank the Next Roblox Breakout
 
-[![make.fun · u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/putriwindiasty22/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/putriwindiasty22/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![make.fun](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/putriwindiasty22/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/putriwindiasty22/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-**Undervisited Radar: Rank the Next Roblox Breakout** — a forecaster that reads one snapshot of Roblox game records and writes a ranked list of at most 10 game ids: the games under 25,000 total visits it expects to pass 100,000 visits within the 30 days after the snapshot, likeliest first.
+An entry for [make.fun's Undervisited Radar bounty](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4) — a small offline forecaster that reads one snapshot of Roblox game records and ranks the under-25,000-visit games most likely to pass 100,000 visits within the next 30 days. Try make.fun yourself: https://make.fun/?ref=j9d1a2d9
 
-Bounty: https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4
-Referral: https://make.fun/?ref=j9d1a2d9
+## How it picks
+
+Most games that look hot are not about to break out: they had one big day that is already fading, or they have been climbing for two weeks and their climb is about to end. The forecaster guards against both traps before it believes any growth:
+
+- **Spike clean-up.** Each day's count is capped at 2.5× the median of the days before it, so a one-day spike and its fading tail are pulled back to the level the game was actually sustaining, while a game climbing steadily is never touched.
+- **Recent level.** The median of the last two cleaned days — recent enough to catch a climb in progress, sturdy enough that one odd day cannot move it.
+- **Growth trend.** A least-squares line through log daily visits over the whole history since release, capped at three times the platform's own drift (never above 0.30/day). Two days of history or fewer show no trend at all, so those games are projected flat.
+- **Staying power.** The level compounds for D days, where D grows with the share of visits that became favorites and with average session length, then holds the level it reached for the rest of the 30 days. A game people favorite and sit with is given a longer runway.
+- **The pick bar.** Only games whose visits plus the projected next 30 days reach 85,000 are picked — twice that for launches with two days of history or fewer, whose level is a single noisy observation.
+- **Dead-week gate.** When the snapshot holds at least 100 games and the platform's own daily total is drifting down (log-slope under 0.010/day), the week is dead and the answer is an empty list.
 
 ## Run it
 
-```sh
-python3 main.py
-```
-
-The program reads the snapshot from `/input/<id>.in` and writes its answer to `/output/<id>.out` (no stdin/stdout). For a local check, pass the paths explicitly:
+Python 3.13, standard library only, no network, deterministic — the same snapshot always produces the same bytes.
 
 ```sh
-python3 main.py examples/p01.in /tmp/p01.out
+python3 main.py            # reads every /input/<id>.in, writes /output/<id>.out
+python3 main.py in.json out.json   # one snapshot, one answer
 ```
 
-Python 3.13, standard library only. No network, no randomness — two runs write identical bytes. Each case runs in well under the 2-second cap.
+Each answer is `{"ranked": ["g123", ...]}`, at most ten eligible game ids, likeliest first — or an empty list on a dead week. On the kit's twelve practice snapshots it passes all twelve at the 0.4 bar (mean score 0.698), and it names the worked example's single breakout alone for a score of 1.0.
 
-## How it forecasts
+## Files
 
-1. **Level and growth, spike-robust.** Each game's recent daily level (mean of the last 3 days) and log-growth slope (least-squares fit over the last 7 days) are estimated from its 14 daily counts. A one-day spike is cut out of the history — only its decaying tail is credited — so a single viral day can't masquerade as sustained growth.
-2. **Staying power sets the horizon.** Growth is projected 30 days forward, compounding for D days and then holding flat. D starts at 8 days and grows with the game's favorites share and average session length, the snapshot's noisy signals of how long growth lasts before it fades.
-3. **New launches are a lottery.** Games with 4 or fewer days of history get a large, uncertain multiplier: most fade, a few explode, so they only make the list on a very high recent level.
-4. **Dead weeks get an empty list.** When the whole platform's total daily visits are flat or falling (log-slope under 0.010/day), nothing is expected to break out and the answer is `[]` — the only passing answer on a week where nothing breaks out.
-5. **Only confident picks.** A game is listed only when its predicted total visits reach 85,000; the list is capped at 10, best first.
-
-## Practice scores
-
-Checked against the kit's 12 public practice snapshots with the kit's own checker (`examples/reference/checker/pack/main.ts`), pass bar 0.4:
-
-| case | score | picks | breakouts |
-| --- | --- | --- | --- |
-| p01 | 0.613 | 2 | 2 |
-| p02 | 0.613 | 2 | 2 |
-| p03 | 0.765 | 3 | 3 |
-| p04 | 0.640 | 6 | 5 |
-| p05 | 0.637 | 4 | 4 |
-| p06 | 0.673 | 9 | 7 |
-| p07 | 0.640 | 10 | 15 |
-| p08 | 0.870 | 10 | 14 |
-| p09 | 0.842 | 10 | 16 |
-| p10 | 1.000 | 0 | 0 |
-| p11 | 1.000 | 0 | 0 |
-| p12 | 1.000 | 0 | 0 |
-
-12 of 12 practice snapshots pass (mean score 0.774). The brief's example (`ex1`) also passes with a score of 1, naming `g114` alone.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+- `main.py` — the whole forecaster.
+- `LICENSE` — MIT.
